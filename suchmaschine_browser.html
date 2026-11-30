@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Search Explorers – Mission Suchmaschine</title>
+<style>
+  /* ===== Grundlayout und Weltraum-Design ===== */
+  :root{
+    --navy:#070b1f;
+    --navy-2:#0d1436;
+    --violet:#7b5cff;
+    --cyan:#22d3ee;
+    --teal:#2dd4bf;
+    --green:#4ade80;
+    --text:#eaf2ff;
+    --muted:#b9c7e8;
+    --glass:rgba(18,26,58,.72);
+    --glass-border:rgba(140,170,255,.22);
+    --q1:#38bdf8;
+    --q2:#a78bfa;
+    --q3:#2dd4bf;
+    --q4:#fbbf24;
+    --q5:#f472b6;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1100px 700px at 12% 8%,rgba(123,92,255,.22),transparent 60%),
+      radial-gradient(900px 650px at 88% 92%,rgba(34,211,238,.16),transparent 62%),
+      linear-gradient(160deg,#05081b 0%,#0a1130 48%,#101a44 100%);
+    overflow:hidden;
+  }
+  .stars{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .star{position:absolute;border-radius:50%;background:#fff;opacity:.55;animation:twinkle 5s infinite ease-in-out}
+  @keyframes twinkle{0%,100%{opacity:.15;transform:scale(.8)}50%{opacity:.75;transform:scale(1.1)}}
+  .planet{position:fixed;border-radius:50%;pointer-events:none;filter:blur(.2px)}
+  .planet-1{width:190px;height:190px;right:-45px;top:-55px;background:radial-gradient(circle at 32% 30%,#8b7bff,#3b2d86 58%,#181238);opacity:.5}
+  .planet-2{width:120px;height:120px;left:-30px;bottom:8%;background:radial-gradient(circle at 35% 32%,#67e8f9,#0e7490 60%,#062a35);opacity:.42}
+  .planet-3{width:70px;height:70px;left:16%;top:12%;background:radial-gradient(circle at 35% 30%,#fda4af,#7f1d3a 62%,#2b0a18);opacity:.32}
+
+  .app{position:relative;z-index:2;height:100%;display:flex;flex-direction:column}
+  header{
+    display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding:14px clamp(16px,3vw,38px);
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  .rocket{width:50px;height:50px;flex:0 0 auto}
+  h1{
+    margin:0;font-size:clamp(1.15rem,2.4vw,1.8rem);letter-spacing:.4px;line-height:1.15;
+    text-wrap:balance;
+  }
+  h1 span{display:block;font-size:.52em;color:var(--cyan);font-weight:600;letter-spacing:2.6px;text-transform:uppercase}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+
+  button{
+    font:inherit;color:var(--text);cursor:pointer;border:1px solid var(--glass-border);
+    background:rgba(17,26,58,.78);backdrop-filter:blur(10px);
+    padding:13px 20px;border-radius:999px;min-height:48px;
+    transition:transform .16s ease,background .16s ease,border-color .16s ease,box-shadow .16s ease;
+  }
+  button:hover{transform:translateY(-2px);background:rgba(35,48,95,.9);border-color:rgba(120,190,255,.5)}
+  button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
+  button:disabled{opacity:.4;cursor:not-allowed;transform:none}
+  .primary{
+    background:linear-gradient(120deg,#0891b2,#7c3aed);
+    border-color:rgba(160,220,255,.45);font-weight:800;
+    box-shadow:0 10px 28px rgba(34,211,238,.18);
+  }
+  .primary:hover{background:linear-gradient(120deg,#06b6d4,#8b5cf6)}
+  .ghost{background:rgba(10,16,40,.55)}
+  .danger{border-color:rgba(255,120,140,.45)}
+
+  main{flex:1;min-height:0;position:relative}
+  .view{position:absolute;inset:0;display:none;flex-direction:column;padding:0 clamp(12px,2.4vw,32px) 18px}
+  .view.active{display:flex;animation:viewIn .45s ease both}
+  @keyframes viewIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+  .instruction{
+    margin:0 auto 12px;max-width:1250px;text-align:center;color:var(--muted);
+    font-size:clamp(.95rem,1.35vw,1.18rem)
+  }
+
+  /* ===== Mindmap-Bühne ===== */
+  .stage-wrap{flex:1;min-height:0;display:grid;place-items:center}
+  .stage{
+    position:relative;width:1600px;height:860px;transform-origin:center center;
+    display:grid;place-items:center;
+  }
+  .map-lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .map-lines path{fill:none;stroke-width:7;stroke-linecap:round;opacity:.75;stroke-dasharray:1200;stroke-dashoffset:1200;animation:drawLine 1.1s ease forwards}
+  @keyframes drawLine{to{stroke-dashoffset:0}}
+
+  .node{
+    position:absolute;width:340px;min-height:104px;padding:17px 20px;border-radius:24px;
+    background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(14px);
+    box-shadow:0 18px 45px rgba(0,0,0,.34);
+  }
+  .center-node{
+    width:390px;min-height:150px;text-align:center;display:grid;place-content:center;gap:8px;
+    background:linear-gradient(145deg,rgba(24,34,76,.92),rgba(45,28,96,.88));
+    border:2px solid rgba(140,190,255,.35);z-index:4;
+  }
+  .center-title{font-size:1.55rem;font-weight:850;line-height:1.2}
+  .center-sub{color:#a8d8ff;font-size:.95rem}
+  .center-icon{width:74px;height:74px;margin:0 auto}
+
+  .branch{border-top:5px solid var(--branch,#22d3ee)}
+  .branch-label{
+    display:inline-flex;align-items:center;gap:8px;font-size:.72rem;font-weight:800;
+    letter-spacing:1.3px;text-transform:uppercase;color:var(--branch,#22d3ee);margin-bottom:7px
+  }
+  .branch-question{font-size:1.13rem;font-weight:750;line-height:1.28;color:#eaf6ff}
+  .answer{
+    margin-top:12px;padding:13px 15px;border-radius:16px;
+    background:rgba(6,47,39,.72);border:1px solid rgba(74,222,128,.45);
+    color:#d9ffe9;font-size:1.02rem;line-height:1.38;
+    opacity:0;transform:translateY(16px);pointer-events:none;
+    transition:opacity .45s ease,transform .45s ease;
+  }
+  .answer.visible{opacity:1;transform:none;pointer-events:auto}
+  .answer strong{color:#8ff5c0}
+  .answer-note{margin-top:8px;font-size:.88rem;color:#a5f3cf}
+
+  .mini-visual{
+    margin-top:10px;display:flex;align-items:center;gap:9px;color:#cfe4ff;font-size:.86rem
+  }
+  .mini-visual svg{flex:0 0 auto}
+  .ranking-factors{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .factor{
+    font-size:.8rem;padding:6px 10px;border-radius:999px;
+    background:rgba(244,114,182,.16);border:1px solid rgba(244,114,182,.45);color:#ffd8ea;
+    opacity:0;transform:translateY(8px);transition:.35s ease
+  }
+  .factor.visible{opacity:1;transform:none}
+  .ranking-result{margin-top:10px;display:flex;flex-direction:column;gap:5px}
+  .result-card{
+    display:flex;align-items:center;gap:8px;font-size:.82rem;padding:7px 10px;border-radius:10px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);
+    transition:transform .55s cubic-bezier(.22,1,.36,1),background .3s
+  }
+  .result-card .rank{font-weight:900;color:#fbcfe8}
+  .result-card.top{background:rgba(74,222,128,.18);border-color:rgba(74,222,128,.5)}
+  .result-card.moved-1{transform:translateY(-22px)}
+  .result-card.moved-2{transform:translateY(14px)}
+  .result-card.moved-3{transform:translateY(30px)}
+
+  /* Positionen der Mindmap-Knoten */
+  #branch1{left:35px;top:65px;--branch:var(--q1)}
+  #branch2{left:1225px;top:65px;--branch:var(--q2)}
+  #branch3{left:1225px;top:330px;--branch:var(--q3)}
+  #branch4{left:1225px;top:605px;--branch:var(--q4)}
+  #branch5{left:35px;top:565px;--branch:var(--q5)}
+  #centerNode{left:605px;top:355px}
+
+  .progress{
+    position:absolute;left:50%;bottom:8px;transform:translateX(-50%);
+    display:flex;gap:8px;align-items:center;color:var(--muted);font-size:.9rem
+  }
+  .dots{display:flex;gap:6px}
+  .dot{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.2)}
+  .dot.on{background:var(--green);box-shadow:0 0 10px rgba(74,222,128,.6)}
+
+  /* ===== Vergleichs-Aktivität ===== */
+  .activity{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,1fr) minmax(300px,1.25fr) minmax(240px,1fr);gap:16px}
+  .zone,.pool{
+    background:var(--glass);border:1px solid var(--glass-border);border-radius:24px;
+    backdrop-filter:blur(14px);padding:16px;display:flex;flex-direction:column;min-height:0
+  }
+  .zone{border:2px dashed rgba(150,190,255,.35);transition:border-color .2s,background .2s}
+  .zone.drop-target{border-color:var(--cyan);background:rgba(34,211,238,.10)}
+  .zone-title{display:flex;align-items:center;gap:11px;font-weight:850;font-size:1.25rem;margin-bottom:5px}
+  .zone-hint{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+  .zone-cards{flex:1;min-height:130px;display:flex;flex-direction:column;gap:9px;overflow:auto;padding:4px}
+  .pool-title{font-weight:800;margin-bottom:10px}
+  .pool-cards{flex:1;min-height:150px;display:flex;flex-direction:column;gap:9px;overflow:auto;padding:4px}
+  .statement{
+    padding:13px 15px;border-radius:15px;background:rgba(255,255,255,.09);
+    border:1px solid rgba(255,255,255,.18);cursor:grab;user-select:none;touch-action:none;
+    font-size:1rem;line-height:1.35;transition:transform .15s,box-shadow .15s,background .2s,border-color .2s
+  }
+  .statement:active{cursor:grabbing}
+  .statement:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+  .statement.dragging{opacity:.9;transform:scale(1.04);box-shadow:0 16px 35px rgba(0,0,0,.45);z-index:50}
+  .statement.correct{background:rgba(74,222,128,.16);border-color:rgba(74,222,128,.6)}
+  .statement.wrong{background:rgba(251,191,36,.15);border-color:rgba(251,191,36,.65)}
+  .feedback{min-height:26px;margin-top:9px;font-size:.92rem;color:#fde68a}
+  .feedback.good{color:#86efac}
+  .activity-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+
+  /* ===== Abschluss ===== */
+  .final{
+    flex:1;display:grid;place-content:center;text-align:center;gap:20px;padding:20px
+  }
+  .final-card{
+    max-width:930px;margin:0 auto;padding:clamp(24px,4vw,48px);border-radius:30px;
+    background:var(--glass);border:1px solid var(--glass-border);backdrop-filter:blur(16px);
+    box-shadow:0 25px 70px rgba(0,0,0,.45)
+  }
+  .final h2{margin:0 0 10px;font-size:clamp(2rem,5vw,3.4rem)}
+  .final ul{text-align:left;display:grid;gap:10px;margin:20px auto 26px;max-width:700px;padding-left:22px;font-size:clamp(1rem,1.6vw,1.25rem);line-height:1.4}
+  .final li::marker{color:var(--green)}
+
+  /* ===== Präsentationsmodus ===== */
+  body.presenting header .brand h1 span,
+  body.presenting .instruction,
+  body.presenting .progress{display:none}
+  body.presenting header{padding:8px 20px}
+  body.presenting .node{box-shadow:0 22px 60px rgba(0,0,0,.5)}
+  body.presenting .branch-question{font-size:1.3rem}
+  body.presenting .answer{font-size:1.18rem}
+  body.presenting .center-title{font-size:1.85rem}
+  body.presenting .statement{font-size:1.12rem}
+
+  @media (max-width:900px){
+    body{overflow:auto}
+    .app{height:auto;min-height:100%}
+    .stage-wrap{overflow:auto;padding-bottom:12px}
+    .activity{grid-template-columns:1fr}
+    .zone,.pool{min-height:230px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  }
+</style>
+</head>
+<body>
+<div class="stars" id="stars" aria-hidden="true"></div>
+<div class="planet planet-1" aria-hidden="true"></div>
+<div class="planet planet-2" aria-hidden="true"></div>
+<div class="planet planet-3" aria-hidden="true"></div>
+
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg class="rocket" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M32 4c10 8 15 20 15 31 0 8-3 15-7 20H24c-4-5-7-12-7-20C17 24 22 12 32 4z" fill="#7c3aed"/>
+        <path d="M32 12c6 6 9 14 9 22 0 6-2 11-4 15H27c-2-4-4-9-4-15 0-8 3-16 9-22z" fill="#22d3ee"/>
+        <circle cx="32" cy="27" r="5" fill="#eaf2ff"/>
+        <path d="M17 40l-8 12 13-4zM47 40l8 12-13-4z" fill="#f472b6"/>
+        <path d="M28 56h8l-4 7z" fill="#fbbf24"/>
+      </svg>
+      <h1><span>Search Explorers</span>Mission Suchmaschine</h1>
+    </div>
+    <div class="controls">
+      <button id="presentBtn" class="ghost" type="button">Präsentationsmodus</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ========== Ansicht 1: Interaktive Mindmap ========== -->
+    <section class="view active" id="mindmapView" aria-labelledby="mapHeading">
+      <h2 id="mapHeading" class="sr-only" style="position:absolute;left:-9999px">Interaktive Mindmap: Wie funktioniert eine Suchmaschine?</h2>
+      <p class="instruction">Wir entwickeln die Mindmap gemeinsam. Die Lehrkraft stellt die Fragen – nach der Diskussion erscheint die passende Antwort.</p>
+
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <svg class="map-lines" viewBox="0 0 1600 860" aria-hidden="true">
+            <path d="M800 430 C640 350 460 250 210 145" stroke="#38bdf8"/>
+            <path d="M800 430 C960 350 1140 250 1390 145" stroke="#a78bfa"/>
+            <path d="M800 430 C1050 430 1160 420 1390 410" stroke="#2dd4bf"/>
+            <path d="M800 430 C1050 500 1160 560 1390 660" stroke="#fbbf24"/>
+            <path d="M800 430 C640 520 460 590 210 660" stroke="#f472b6"/>
+          </svg>
+
+          <article class="node center-node" id="centerNode">
+            <svg class="center-icon" viewBox="0 0 80 80" aria-hidden="true">
+              <circle cx="40" cy="40" r="26" fill="none" stroke="#67e8f9" stroke-width="4"/>
+              <ellipse cx="40" cy="40" rx="26" ry="10" fill="none" stroke="#a78bfa" stroke-width="3"/>
+              <path d="M40 14v52M14 40h52" stroke="#67e8f9" stroke-width="3"/>
+              <circle cx="61" cy="61" r="9" fill="#22d3ee"/>
+              <path d="M68 68l9 9" stroke="#22d3ee" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+            <div class="center-title">Suchmaschine<br>Wie funktioniert sie?</div>
+            <div class="center-sub">Fünf wichtige Schritte auf einer Reise durch das Internet</div>
+          </article>
+
+          <article class="node branch" id="branch1">
+            <div class="branch-label">Frage 1 · Wo sucht sie?</div>
+            <p class="branch-question">Wo sucht eine Suchmaschine nach Informationen?</p>
+            <div class="answer" id="answer1">
+              <strong>Im Internet.</strong>
+              <div class="mini-visual">
+                <svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">
+                  <circle cx="21" cy="21" r="15" fill="#0ea5e9" opacity=".8"/>
+                  <ellipse cx="21" cy="21" rx="15" ry="6" fill="none" stroke="#eaf2ff" stroke-width="2"/>
+                  <path d="M6 21h30M21 6v30" stroke="#eaf2ff" stroke-width="2"/>
+                  <rect x="28" y="4" width="9" height="7" rx="2" fill="#4ade80"/>
+                  <rect x="5" y="30" width="9" height="7" rx="2" fill="#4ade80"/>
+                </svg>
+                <span>Viele Webseiten und Dokumente sind im Internet erreichbar.</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="node branch" id="branch2">
+            <div class="branch-label">Frage 2 · Wer sammelt &amp; wann?</div>
+            <p class="branch-question">Wer sammelt die Informationen im Internet – und wann passiert das?</p>
+            <div class="answer" id="answer2">
+              <strong>Crawler</strong> durchsuchen das Internet und sammeln Informationen. Das passiert rund um die Uhr – <strong>24 Stunden am Tag</strong>.
+              <div class="mini-visual">
+                <svg width="46" height="34" viewBox="0 0 46 34" aria-hidden="true">
+                  <rect x="6" y="10" width="22" height="16" rx="5" fill="#a78bfa"/>
+                  <circle cx="13" cy="18" r="3" fill="#0b1027"/>
+                  <circle cx="22" cy="18" r="3" fill="#0b1027"/>
+                  <path d="M28 14h9M28 20h9" stroke="#a78bfa" stroke-width="3" stroke-linecap="round"/>
+                  <rect x="35" y="8" width="7" height="6" rx="2" fill="#4ade80"/>
+                </svg>
+                <span>Crawler bewegen sich von Webseite zu Webseite.</span>
+                <span style="margin-left:auto;font-weight:800;color:#a78bfa">24/7</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="node branch" id="branch3">
+            <div class="branch-label">Frage 3 · Wo &amp; wie speichern?</div>
+            <p class="branch-question">Wo speichert die Suchmaschine die gesammelten Informationen? Und wie werden sie gespeichert?</p>
+            <div class="answer" id="answer3">
+              Die Informationen werden in einer eigenen <strong>Datenbank bzw. einem Index</strong> gespeichert. Dort werden Begriffe vereinfacht und geordnet mit passenden Webseiten verknüpft.
+              <div class="mini-visual" style="flex-direction:column;align-items:stretch">
+                <div style="font-weight:800;color:#2dd4bf">Beispiel: „Vulkane“</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <span style="background:rgba(45,212,191,.18);border:1px solid rgba(45,212,191,.5);padding:4px 8px;border-radius:8px;font-size:.78rem">Vulkanentstehung</span>
+                  <span style="background:rgba(45,212,191,.18);border:1px solid rgba(45,212,191,.5);padding:4px 8px;border-radius:8px;font-size:.78rem">Vulkanarten</span>
+                  <span style="background:rgba(45,212,191,.18);border:1px solid rgba(45,212,191,.5);padding:4px 8px;border-radius:8px;font-size:.78rem">Vulkanausbrüche</span>
+                </div>
+                <span style="font-size:.82rem;color:#bdf3e7">Der Index ist eine geordnete Sammlung – keine Kopie des gesamten Internets.</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="node branch" id="branch4">
+            <div class="branch-label">Frage 4 · Anfrage verarbeiten</div>
+            <p class="branch-question">Was passiert, wenn wir eine Frage oder Wörter in die Suchleiste eingeben?</p>
+            <div class="answer" id="answer4">
+              Die Suchmaschine erkennt wichtige Wörter in unserer Anfrage. Diese nennt man <strong>Suchbegriffe</strong> (Suchbegriffe = Suchwörter / Suchanfrage). Sie vergleicht die Suchbegriffe mit den Einträgen in ihrem Index und findet passende Webseiten.
+              <div class="mini-visual" style="flex-direction:column;align-items:stretch">
+                <div style="background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:7px 10px;font-size:.9rem">
+                  „Warum entstehen <mark style="background:rgba(251,191,36,.35);color:#fff;padding:1px 4px;border-radius:4px">Vulkane</mark> auf <mark style="background:rgba(251,191,36,.35);color:#fff;padding:1px 4px;border-radius:4px">Island</mark>?“
+                </div>
+                <div style="font-size:.82rem;color:#fde68a">Suchbegriffe: Vulkane · entstehen · Island</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="node branch" id="branch5">
+            <div class="branch-label">Frage 5 · Treffer sortieren</div>
+            <p class="branch-question">Warum erscheint eine Webseite ganz oben und eine andere weiter unten?</p>
+            <div class="answer" id="answer5">
+              Die Suchmaschine zeigt die gefundenen Treffer nicht einfach in zufälliger Reihenfolge an. Ein <strong>Ranking-Algorithmus</strong> ordnet die Ergebnisse nach verschiedenen Faktoren.
+              <div class="ranking-factors" id="rankingFactors">
+                <span class="factor">Passende Inhalte (Relevanz)</span>
+                <span class="factor">Vertrauenswürdige Quelle</span>
+                <span class="factor">Aktualität</span>
+                <span class="factor">Anzahl der Besucher</span>
+                <span class="factor">Standort des Nutzers</span>
+                <span class="factor">Frühere Suchanfragen</span>
+              </div>
+              <p class="answer-note">Die Sortierung der Treffer nennt man <strong>Ranking</strong>.</p>
+              <div class="ranking-result" id="rankingResult" aria-hidden="true">
+                <div class="result-card top" data-pos="1"><span class="rank">1.</span> Sehr passender, vertrauenswürdiger Artikel</div>
+                <div class="result-card" data-pos="2"><span class="rank">2.</span> Passender Artikel, etwas älter</div>
+                <div class="result-card" data-pos="3"><span class="rank">3.</span> Weniger passende Webseite</div>
+              </div>
+            </div>
+          </article>
+
+          <div class="progress">
+            <span id="progressText">Antworten sichtbar: 0 von 5</span>
+            <div class="dots" aria-hidden="true">
+              <span class="dot" data-dot="1"></span><span class="dot" data-dot="2"></span><span class="dot" data-dot="3"></span><span class="dot" data-dot="4"></span><span class="dot" data-dot="5"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="activity-actions">
+        <button id="backBtn" class="ghost" type="button">← Zurück</button>
+        <button id="nextBtn" class="primary" type="button">Weiter ➜</button>
+        <button id="showAllBtn" class="ghost" type="button">Alles anzeigen</button>
+        <button id="resetMapBtn" class="ghost danger" type="button">Reset</button>
+        <button id="toActivityBtn" class="primary" type="button" hidden>Zu „Browser oder Suchmaschine?“ ➜</button>
+      </div>
+    </section>
+
+    <!-- ========== Ansicht 2: Browser oder Suchmaschine? ========== -->
+    <section class="view" id="activityView" aria-labelledby="activityHeading">
+      <h2 id="activityHeading" style="margin:8px 0 4px;text-align:center;font-size:clamp(1.5rem,3vw,2.3rem)">Browser oder Suchmaschine?</h2>
+      <p class="instruction">Lies die Aussagen. Entscheide gemeinsam mit deiner Klasse, ob sie zu einem Browser oder zu einer Suchmaschine gehören.</p>
+
+      <div class="activity">
+        <section class="zone" id="browserZone" aria-label="Zielbereich Browser">
+          <div class="zone-title">
+            <svg width="38" height="34" viewBox="0 0 38 34" aria-hidden="true">
+              <rect x="2" y="3" width="34" height="28" rx="5" fill="none" stroke="#38bdf8" stroke-width="3"/>
+              <path d="M2 11h34" stroke="#38bdf8" stroke-width="3"/>
+              <circle cx="8" cy="7" r="1.6" fill="#38bdf8"/><circle cx="13" cy="7" r="1.6" fill="#38bdf8"/>
+              <rect x="17" y="5" width="15" height="4" rx="2" fill="rgba(56,189,248,.4)"/>
+            </svg>
+            BROWSER
+          </div>
+          <p class="zone-hint">Programm zum Anzeigen von Webseiten</p>
+          <div class="zone-cards" data-zone="browser"></div>
+        </section>
+
+        <section class="pool" aria-label="Aussagen zum Sortieren">
+          <div class="pool-title">Aussagen zum Zuordnen</div>
+          <div class="pool-cards" id="statementPool"></div>
+          <div class="feedback" id="activityFeedback" role="status" aria-live="polite"></div>
+          <div class="activity-actions">
+            <button id="solutionBtn" class="primary" type="button">Lösung anzeigen</button>
+            <button id="resetActivityBtn" class="ghost danger" type="button">Zurücksetzen</button>
+            <button id="toFinalBtn" class="primary" type="button">Mission abschließen ➜</button>
+            <button id="backToMapBtn" class="ghost" type="button">← Zurück zur Mindmap</button>
+          </div>
+        </section>
+
+        <section class="zone" id="searchZone" aria-label="Zielbereich Suchmaschine">
+          <div class="zone-title">
+            <svg width="38" height="34" viewBox="0 0 38 34" aria-hidden="true">
+              <rect x="3" y="4" width="24" height="10" rx="5" fill="none" stroke="#2dd4bf" stroke-width="3"/>
+              <circle cx="25" cy="21" r="8" fill="none" stroke="#2dd4bf" stroke-width="3"/>
+              <path d="M31 27l5 5" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round"/>
+            </svg>
+            SUCHMASCHINE
+          </div>
+          <p class="zone-hint">Findet passende Webseiten zu Suchbegriffen</p>
+          <div class="zone-cards" data-zone="search"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ========== Ansicht 3: Abschluss ========== -->
+    <section class="view" id="finalView" aria-labelledby="finalHeading">
+      <div class="final">
+        <div class="final-card">
+          <h2 id="finalHeading">Mission erfolgreich! 🚀</h2>
+          <p style="color:var(--muted);font-size:1.1rem">Ihr kennt nun die wichtigsten Schritte einer Suchmaschine.</p>
+          <ul>
+            <li>Suchmaschinen suchen im Internet.</li>
+            <li>Crawler sammeln Informationen rund um die Uhr.</li>
+            <li>Informationen werden im Index geordnet gespeichert.</li>
+            <li>Suchbegriffe werden mit dem Index verglichen.</li>
+            <li>Das Ranking sortiert die Treffer nach verschiedenen Faktoren.</li>
+          </ul>
+          <button id="reviewMapBtn" class="primary" type="button">Mindmap erneut ansehen</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ===== Search Explorers – Mission Suchmaschine ===== */
+/* All interactive logic is kept simple so teachers can edit content easily. */
+
+"use strict";
+
+/* ---------- Helper functions ---------- */
+const $ = (selector) => document.querySelector(selector);
+const $$ = (selector) => Array.from(document.querySelectorAll(selector));
+
+/* ---------- Animated background stars ---------- */
+function createStars(){
+  const starArea = $("#stars");
+  const starCount = window.innerWidth < 700 ? 45 : 85;
+  for(let i = 0; i < starCount; i++){
+    const star = document.createElement("span");
+    star.className = "star";
+    const size = Math.random() * 2.2 + 1;
+    star.style.width = size + "px";
+    star.style.height = size + "px";
+    star.style.left = Math.random() * 100 + "%";
+    star.style.top = Math.random() * 100 + "%";
+    star.style.animationDelay = (Math.random() * 5).toFixed(2) + "s";
+    starArea.appendChild(star);
+  }
+}
+createStars();
+
+/* ---------- Mindmap: step-by-step presentation ---------- */
+const answers = ["answer1","answer2","answer3","answer4","answer5"];
+const factors = $$("#rankingFactors .factor");
+const resultCards = $$("#rankingResult .result-card");
+let currentStep = 0; // 0 = no answer visible, 5 = all answers visible
+
+function updateMindmap(){
+  answers.forEach((id, index) => {
+    const answer = document.getElementById(id);
+    const isVisible = index < currentStep;
+    answer.classList.toggle("visible", isVisible);
+  });
+
+  // Ranking factors and result cards belong to the final step.
+  factors.forEach((factor, index) => {
+    factor.classList.toggle("visible", currentStep === 5 && index < 6);
+  });
+  resultCards.forEach((card, index) => {
+    card.classList.toggle("moved-1", currentStep === 5 && index === 1);
+    card.classList.toggle("moved-2", currentStep === 5 && index === 2);
+  });
+
+  $$(".dot").forEach((dot, index) => dot.classList.toggle("on", index < currentStep));
+  $("#progressText").textContent = "Antworten sichtbar: " + currentStep + " von 5";
+  $("#backBtn").disabled = currentStep === 0;
+  $("#nextBtn").disabled = currentStep === 5;
+  $("#toActivityBtn").hidden = currentStep < 5;
+}
+
+function nextStep(){
+  if(currentStep < 5){
+    currentStep++;
+    updateMindmap();
+  }
+}
+function previousStep(){
+  if(currentStep > 0){
+    currentStep--;
+    updateMindmap();
+  }
+}
+function showAllSteps(){
+  currentStep = 5;
+  updateMindmap();
+}
+function resetMindmap(){
+  currentStep = 0;
+  updateMindmap();
+  factors.forEach(factor => factor.classList.remove("visible"));
+  resultCards.forEach(card => card.classList.remove("moved-1","moved-2"));
+}
+
+$("#nextBtn").addEventListener("click", nextStep);
+$("#backBtn").addEventListener("click", previousStep);
+$("#showAllBtn").addEventListener("click", showAllSteps);
+$("#resetMapBtn").addEventListener("click", resetMindmap);
+
+/* ---------- View switching ---------- */
+function showView(viewId){
+  $$(".view").forEach(view => view.classList.remove("active"));
+  document.getElementById(viewId).classList.add("active");
+}
+
+$("#toActivityBtn").addEventListener("click", () => showView("activityView"));
+$("#backToMapBtn").addEventListener("click", () => showView("mindmapView"));
+$("#toFinalBtn").addEventListener("click", () => showView("finalView"));
+$("#reviewMapBtn").addEventListener("click", () => {
+  showAllSteps();
+  showView("mindmapView");
+});
+
+/* ---------- Presentation mode ---------- */
+const presentBtn = $("#presentBtn");
+function togglePresentation(){
+  document.body.classList.toggle("presenting");
+  const active = document.body.classList.contains("presenting");
+  presentBtn.textContent = active ? "Präsentationsmodus beenden" : "Präsentationsmodus";
+}
+presentBtn.addEventListener("click", togglePresentation);
+
+/* ---------- Keyboard controls ---------- */
+document.addEventListener("keydown", (event) => {
+  const activityIsActive = $("#activityView").classList.contains("active");
+  if(event.key === "Escape" && document.body.classList.contains("presenting")){
+    togglePresentation();
+  }
+  if(activityIsActive) return;
+  if(event.key === "ArrowRight") nextStep();
+  if(event.key === "ArrowLeft") previousStep();
+});
+
+/* ---------- Responsive scaling for the mindmap stage ---------- */
+function scaleStage(){
+  const stage = $("#stage");
+  const wrapper = $(".stage-wrap");
+  const availableWidth = wrapper.clientWidth - 24;
+  const availableHeight = wrapper.clientHeight - 24;
+  const scale = Math.min(availableWidth / 1600, availableHeight / 860, 1);
+  stage.style.transform = "scale(" + scale + ")";
+}
+window.addEventListener("resize", scaleStage);
+scaleStage();
+
+/* ---------- Browser or search engine: card sorting ---------- */
+const statements = [
+  { id: 1, text: "Hat eine Adressleiste.", correct: "browser" },
+  { id: 2, text: "Hat ein Suchfeld.", correct: "search" },
+  { id: 3, text: "Wird als Programm auf dem Gerät installiert.", correct: "browser" },
+  { id: 4, text: "Kann direkt im Browser geöffnet und verwendet werden.", correct: "search" },
+  { id: 5, text: "Öffnet eine Webseite, wenn eine Internetadresse eingegeben wird.", correct: "browser" },
+  { id: 6, text: "Durchsucht den eigenen Index nach passenden Informationen zu unserer Suchanfrage.", correct: "search" },
+  { id: 7, text: "Wenn statt einer Internetadresse Suchwörter eingegeben werden, wird die Anfrage an die eingestellte Suchmaschine weitergegeben.", correct: "browser" },
+  { id: 8, text: "Zeigt eine Liste mit Suchtreffern zu eingegebenen Suchbegriffen.", correct: "search" }
+];
+
+const pool = $("#statementPool");
+const browserZone = $("#browserZone");
+const searchZone = $("#searchZone");
+const feedback = $("#activityFeedback");
+let selectedCard = null;
+
+/* Create all statement cards in the middle pool. */
+function createCards(){
+  pool.innerHTML = "";
+  browserZone.querySelector(".zone-cards").innerHTML = "";
+  searchZone.querySelector(".zone-cards").innerHTML = "";
+  statements.forEach(statement => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "statement";
+    card.textContent = statement.text;
+    card.dataset.id = statement.id;
+    card.setAttribute("aria-label", "Aussage verschieben: " + statement.text);
+    pool.appendChild(card);
+  });
+}
+
+/* Pointer-based dragging works with mouse, stylus and touchscreen. */
+let draggedCard = null;
+let dragOffsetX = 0;
+let dragOffsetY = 0;
+
+function getZoneFromPoint(x, y){
+  const browserRect = browserZone.getBoundingClientRect();
+  const searchRect = searchZone.getBoundingClientRect();
+  if(x >= browserRect.left && x <= browserRect.right && y >= browserRect.top && y <= browserRect.bottom){
+    return browserZone;
+  }
+  if(x >= searchRect.left && x <= searchRect.right && y >= searchRect.top && y <= searchRect.bottom){
+    return searchZone;
+  }
+  return null;
+}
+
+function moveCardToZone(card, zone){
+  const target = zone === "browser" ? browserZone : zone === "search" ? searchZone : pool;
+  target.querySelector(".zone-cards").appendChild(card);
+  card.classList.remove("correct","wrong");
+
+  const statement = statements.find(item => item.id === Number(card.dataset.id));
+  if(zone){
+    const isCorrect = statement.correct === zone;
+    card.classList.add(isCorrect ? "correct" : "wrong");
+    feedback.className = "feedback " + (isCorrect ? "good" : "");
+    feedback.textContent = isCorrect
+      ? "Gut geeignet! Diese Aussage passt zu dieser Kategorie."
+      : "Möglich, aber prüft gemeinsam noch einmal, ob diese Aussage wirklich hier passt.";
+  }else{
+    feedback.className = "feedback";
+    feedback.textContent = "Karte zurück in den Pool gelegt.";
+  }
+}
+
+document.addEventListener("pointerdown", (event) => {
+  const card = event.target.closest(".statement");
+  if(!card) return;
+  draggedCard = card;
+  card.classList.add("dragging");
+  card.setPointerCapture(event.pointerId);
+  const rect = card.getBoundingClientRect();
+  dragOffsetX = event.clientX - rect.left;
+  dragOffsetY = event.clientY - rect.top;
+  event.preventDefault();
+});
+
+document.addEventListener("pointermove", (event) => {
+  if(!draggedCard) return;
+  draggedCard.style.position = "fixed";
+  draggedCard.style.left = (event.clientX - dragOffsetX) + "px";
+  draggedCard.style.top = (event.clientY - dragOffsetY) + "px";
+  draggedCard.style.width = draggedCard.getBoundingClientRect().width + "px";
+  draggedCard.style.zIndex = "100";
+
+  const zone = getZoneFromPoint(event.clientX, event.clientY);
+  browserZone.classList.toggle("drop-target", zone === browserZone);
+  searchZone.classList.toggle("drop-target", zone === searchZone);
+});
+
+function endDrag(event){
+  if(!draggedCard) return;
+  const card = draggedCard;
+  const zone = getZoneFromPoint(event.clientX, event.clientY);
+  card.classList.remove("dragging");
+  card.style.position = "";
+  card.style.left = "";
+  card.style.top = "";
+  card.style.width = "";
+  card.style.zIndex = "";
+  browserZone.classList.remove("drop-target");
+  searchZone.classList.remove("drop-target");
+  moveCardToZone(card, zone ? (zone === browserZone ? "browser" : "search") : null);
+  draggedCard = null;
+}
+
+document.addEventListener("pointerup", endDrag);
+document.addEventListener("pointercancel", endDrag);
+
+/* Click-to-place is an accessible alternative to dragging. */
+document.addEventListener("click", (event) => {
+  const card = event.target.closest(".statement");
+  if(!card) return;
+  if(selectedCard === card){
+    selectedCard.classList.remove("dragging");
+    selectedCard = null;
+    feedback.textContent = "Auswahl aufgehoben. Klicke nun auf Browser oder Suchmaschine.";
+    return;
+  }
+  $$(".statement").forEach(item => item.classList.remove("dragging"));
+  selectedCard = card;
+  card.classList.add("dragging");
+  feedback.textContent = "Karte ausgewählt. Klicke nun auf „Browser“ oder „Suchmaschine“.";
+});
+
+[browserZone, searchZone].forEach(zone => {
+  zone.addEventListener("click", (event) => {
+    if(!selectedCard) return;
+    if(event.target.closest(".statement")) return;
+    const target = zone === browserZone ? "browser" : "search";
+    moveCardToZone(selectedCard, target);
+    selectedCard.classList.remove("dragging");
+    selectedCard = null;
+  });
+});
+
+/* Show the complete correct solution. */
+$("#solutionBtn").addEventListener("click", () => {
+  statements.forEach(statement => {
+    const card = $$(".statement").find(item => Number(item.dataset.id) === statement.id);
+    if(card) moveCardToZone(card, statement.correct);
+  });
+  feedback.className = "feedback good";
+  feedback.textContent = "Lösung eingeblendet. Ihr könnt die Karten weiterhin besprechen und verschieben.";
+});
+
+/* Reset the sorting activity without saving any learner data. */
+$("#resetActivityBtn").addEventListener("click", () => {
+  createCards();
+  feedback.className = "feedback";
+  feedback.textContent = "Sortieraufgabe zurückgesetzt.";
+  selectedCard = null;
+});
+
+/* ---------- Initial state ---------- */
+createCards();
+resetMindmap();
+</script>
+</body>
+</html>
